@@ -1326,7 +1326,13 @@ Sim.prototype.clone = function () {
 
   /* ----- picking and input ----- */
   var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), selected = null, hovered = null, ptrs = {}, nptr = 0, down = null, pinch = 0, hoverXY = null;
+  /* Forgiving: if the pointer is not exactly on a part, look a few pixels round it, so small screws are easy to hit. */
   function pickAt(x, y) {
+    var id = pickExact(x, y); if (id) return id;
+    for (var rad = 5; rad <= 15; rad += 5) for (var k = 0; k < 8; k++) { id = pickExact(x + rad * Math.cos(k * Math.PI / 4), y + rad * Math.sin(k * Math.PI / 4)); if (id) return id; }
+    return null;
+  }
+  function pickExact(x, y) {
     var r = canvas.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height * 2 - 1));
     ray.setFromCamera(ndc, camera);
     var hits = ray.intersectObjects(picks, false);
@@ -1445,7 +1451,7 @@ Sim.prototype.clone = function () {
   function up(e) {
     if (!ptrs[e.pointerId]) return;
     delete ptrs[e.pointerId]; nptr = Object.keys(ptrs).length; pinch = 0;
-    if (down && down.moved < 7 && performance.now() - down.t < 600 && down.btn === 0 && mode === 'play' && flipT < 0.02) select(pickAt(e.clientX, e.clientY));
+    if (down && down.moved < 12 && performance.now() - down.t < 1500 && down.btn === 0 && mode === 'play' && flipT < 0.02) select(pickAt(e.clientX, e.clientY));
     down = null;
   }
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -1476,7 +1482,7 @@ Sim.prototype.clone = function () {
     var id = pickAt(hoverXY.x, hoverXY.y);
     if (id !== hovered) { hovered = id; refreshPaint(); }
     if (id) { var r = $('#app').getBoundingClientRect(); tip.hidden = false; tip.textContent = objs[id].def.name; tip.style.left = (hoverXY.x - r.left) + 'px'; tip.style.top = (hoverXY.y - r.top) + 'px'; } else tip.hidden = true;
-    canvas.style.cursor = id ? 'pointer' : 'grab';
+    canvas.style.cursor = id ? 'default' : 'grab'; /* an arrow over anything that can be clicked, a hand for turning the piece */
   }
 
   /* ----- sound ----- */
@@ -1493,7 +1499,7 @@ Sim.prototype.clone = function () {
       } catch (e) { this.ctx = null; }
     },
     burst: function (f, q, dur, gain, type) {
-      if (!this.ctx || !this.on) return;
+      if (!this.ctx || !this.on || document.hidden) return;
       var c = this.ctx, t = c.currentTime, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
       s.buffer = this.noise; fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q;
       g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -1503,7 +1509,7 @@ Sim.prototype.clone = function () {
     clack: function () { this.burst(1500, 3, 0.09, 0.9); },
     boom: function () { this.burst(180, 0.7, 2.0, 3.5, 'lowpass'); this.burst(60, 0.6, 2.6, 4, 'lowpass'); },
     chime: function () {
-      if (!this.ctx || !this.on) return; var c = this.ctx, t = c.currentTime, self = this;
+      if (!this.ctx || !this.on || document.hidden) return; var c = this.ctx, t = c.currentTime, self = this;
       [523.25, 659.25, 783.99].forEach(function (f, i) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * 0.16); g.gain.exponentialRampToValueAtTime(0.22, t + i * 0.16 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 1.4); o.connect(g); g.connect(self.master); o.start(t + i * 0.16); o.stop(t + i * 0.16 + 1.5); });
     },
     whirr: function (v) { if (!this.ctx) return; var t = this.ctx.currentTime; this.wg.gain.setTargetAtTime(this.on ? Math.min(0.1, v * 0.004) : 0, t, 0.05); this.wo.frequency.setTargetAtTime(50 + v * 8, t, 0.05); }
@@ -1713,11 +1719,13 @@ Sim.prototype.clone = function () {
     hoverTick(); coachTick(now); updateVisuals(dt); camUpdate(dt);
     renderer.render(scene, camera);
   }
-  window.__deadbeat = { get sim() { return sim; }, get dbg() { return { mode: mode, flipT: flipT, rx: flipG.rotation.x, y: flipG.position.y }; }, get coach() { return coach; }, get coach() { return coach; }, begin: begin, select: select, extract: extract, cam: cam, objs: function () { return objs; } };
+  window.__deadbeat = { get sim() { return sim; }, get dbg() { return { mode: mode, flipT: flipT, rx: flipG.rotation.x, y: flipG.position.y }; }, get coach() { return coach; }, get coach() { return coach; }, begin: begin, select: select, extract: extract, cam: cam, objs: function () { return objs; },
+    /* for tools/verify.html: aim the camera, ask what a click would hit, read the state of play */
+    levels: LEVELS, camera: camera, canvas: canvas, pickAt: pickAt, camUpdate: camUpdate, fitView: fitView, set autoSpin(v) { autoSpin = v; },
+    get state() { return { mode: mode, levelIx: levelIx, caseOpen: caseOpen, screwsLeft: screwsLeft, coverVisible: !!(coverG && coverG.visible), selected: selected }; } };
   resize(); title(); cam.th = cam.g.th; cam.ph = cam.g.ph; cam.r = cam.g.r;
   requestAnimationFrame(frame);
 })();
 </script>
-
 <script data-goatcounter="https://hawthornandbramble.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body></html>
