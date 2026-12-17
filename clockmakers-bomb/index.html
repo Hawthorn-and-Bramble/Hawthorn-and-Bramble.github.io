@@ -1,5 +1,4 @@
-<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="The Clockmaker’s Bomb: sixty-four clockwork bombs to make safe, one piece at a time. Free, in your browser."><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
-<title>The Clockmaker’s Bomb</title>
+<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="The Clockmaker’s Bomb: sixty-four clockwork bombs to make safe, one piece at a time. Free, in your browser."><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><title>The Clockmaker’s Bomb</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;500;700&family=B612+Mono:wght@400;700&display=swap">
 <style>
 /* Layout: one full-screen bench view; instrument readouts pinned to the edges, engraved plaques for briefings. Single dark look by design. */
@@ -1117,6 +1116,12 @@ Sim.prototype.clone = function () {
       out.push(q); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]);
     }
     bounds.ext = Math.max(x1, -x0, y1, -y0);
+    /* the raised plate on a clock's back must stay clear of every screw, or it buries them: shrink it until it does */
+    if (L.form !== 'watch') pts.forEach(function (p) {
+      var dx = p[0] - cx, dy = p[1] - cy, a = Math.atan2(dy, dx), r = 0, bd = 9;
+      out.forEach(function (q) { var e = Math.abs(Math.atan2(Math.sin(Math.atan2(q[1], q[0]) - a), Math.cos(Math.atan2(q[1], q[0]) - a))); if (e < bd) { bd = e; r = Math.hypot(q[0], q[1]); } });
+      if (r > 0) scale = Math.max(0.3, Math.min(scale, (Math.hypot(dx, dy) - screwSize() - 4) / r));
+    });
     function shape(k) { var s = new THREE.Shape(); out.forEach(function (q, n) { if (n) s.lineTo(cx + q[0] * k, cy + q[1] * k); else s.moveTo(cx + q[0] * k, cy + q[1] * k); }); s.closePath(); return s; }
     function slab(k, hgt) { return new THREE.ExtrudeGeometry(shape(k), { depth: hgt, bevelEnabled: true, bevelThickness: 0.8, bevelSize: 0.8, bevelSegments: 2, curveSegments: 4 }); }
     caseMats = [body, accent];
@@ -1713,5 +1718,6 @@ Sim.prototype.clone = function () {
   requestAnimationFrame(frame);
 })();
 </script>
+
 <script data-goatcounter="https://hawthornandbramble.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body></html>
